@@ -40,6 +40,7 @@ public class BookingsController(IBookingService service) : ControllerBase
     [ProducesResponseType(typeof(BookingDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<BookingDto>> Create([FromBody] BookingRequest request)
     {
         var result = await service.CreateAsync(request);
@@ -55,6 +56,7 @@ public class BookingsController(IBookingService service) : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update(int id, [FromBody] BookingRequest request)
     {
         await service.UpdateAsync(id, request);

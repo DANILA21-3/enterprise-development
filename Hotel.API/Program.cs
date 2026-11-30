@@ -8,7 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddMySqlDbContext<HotelDbContext>(
     "hoteldb",
-    configureSettings: settings => settings.ServerVersion = "8.0.36-mysql");
+    configureSettings: settings => settings.ServerVersion = "9.7.0-mysql");
 
 
 

@@ -34,7 +34,7 @@ public sealed class ClientRequest
     /// <summary>
     /// Номер паспорта
     /// </summary>
-    [Required, StringLength(20)]
+    [Required, StringLength(50)]
     public string NumberPassport { get; init; } = string.Empty;
 
     /// <summary>

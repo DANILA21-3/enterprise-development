@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
 
 namespace Hotel.API.Infrastructure;
 
@@ -18,6 +20,7 @@ public class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExcepti
     {
         int status;
         string title;
+        string? detail = null;
 
         if (exception is KeyNotFoundException)
         {
@@ -29,13 +32,24 @@ public class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExcepti
             status = StatusCodes.Status400BadRequest;
             title = "Некорректные данные";
         }
+        else if (exception is DbUpdateException { InnerException: MySqlException { Number: 1062 } }
+                 || exception is MySqlException { Number: 1062 })
+        {
+            status = StatusCodes.Status409Conflict;
+            title = "Конфликт данных";
+            detail = "Запись с такими данными уже существует";
+        }
+        else if (exception is DbUpdateException)
+        {
+            status = StatusCodes.Status409Conflict;
+            title = "Конфликт при сохранении данных";
+            detail = "Не удалось сохранить изменения из-за некорректного запроса";
+        }
         else
         {
             status = StatusCodes.Status500InternalServerError;
             title = "Ошибка сервера";
         }
-
-        var detail = string.Empty;
 
         if (status >= 500 && status <= 599)
         {
@@ -45,7 +59,7 @@ public class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExcepti
         else if (status >= 400 && status <= 499)
         {
             logger.LogWarning(exception, "Ошибка клиента: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
-            detail = exception.Message;
+            detail ??= exception.Message;
         }
 
         var problem = new ProblemDetails
