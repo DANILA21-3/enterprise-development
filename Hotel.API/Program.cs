@@ -8,9 +8,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddMySqlDbContext<HotelDbContext>(
     "hoteldb",
-    configureSettings: settings => settings.ServerVersion = "8.0.36-mysql");
+    configureSettings: settings => settings.ServerVersion = "9.7.0-mysql");
 
-
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    builder.AddRabbitMQClient("messaging");
+    builder.Services.AddHostedService<RabbitMqConsumer>();
+}
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
