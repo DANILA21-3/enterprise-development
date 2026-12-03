@@ -41,7 +41,7 @@ public sealed class Worker(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogWarning(ex, "Не выполнено подключение к RabbitMQ. Повторная попытка через 5 секунд");
+                logger.LogWarning(ex, "Failed to connect to RabbitMQ. Retrying in 5 seconds");
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
             }
         }
@@ -63,7 +63,7 @@ public sealed class Worker(
                     cancellationToken: stoppingToken);
 
                 logger.LogInformation(
-                    "В очередь добавлено бронирование: ClientId = {ClientId}, RoomId = {RoomId}, заезд = {DateArrival:yyyy-MM-dd}, дней = {DayCount}",
+                    "Booking queued: ClientId = {ClientId}, RoomId = {RoomId}, DateArrival = {DateArrival:yyyy-MM-dd}, DayCount = {DayCount}",
                     request.ClientId,
                     request.RoomId,
                     request.DateArrival,

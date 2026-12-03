@@ -45,7 +45,7 @@ public sealed class RabbitMqConsumer(
 
                     var booking = await bookingService.CreateAsync(request);
                     logger.LogInformation(
-                        "Бронирование из очереди сохранено в БД: ClientId = {ClientId}, RoomId = {RoomId}, заезд = {DateArrival:yyyy-MM-dd}, дней = {DayCount}",
+                        "Booking saved to DB: ClientId = {ClientId}, RoomId = {RoomId}, DateArrival = {DateArrival:yyyy-MM-dd}, DayCount = {DayCount}",
                         booking.Client.Id,
                         booking.Room.Id,
                         booking.DateArrival,
@@ -56,7 +56,7 @@ public sealed class RabbitMqConsumer(
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Ошибка обработки сообщения из очереди");
+                logger.LogError(ex, "Error processing message from RabbitMQ");
                 await channel.BasicNackAsync(eventArgs.DeliveryTag, multiple: false, requeue: false, cancellationToken: stoppingToken);
             }
         };
