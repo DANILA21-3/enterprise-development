@@ -17,7 +17,6 @@
 		<ProjectReference Include="..\Hotel.Contracts\Hotel.Contracts.csproj" />
 		<ProjectReference Include="..\Hotel.API\Hotel.API.csproj" />
 		<ProjectReference Include="..\Hotel.Infrastructure.InMemory\Hotel.Infrastructure.InMemory.csproj" />
-		<ProjectReference Include="..\Hotel.Infrastructure.Database\Hotel.Infrastructure.Database.csproj" />
 	</ItemGroup>
 
 </Project>

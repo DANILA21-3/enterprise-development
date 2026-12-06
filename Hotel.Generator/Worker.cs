@@ -27,50 +27,70 @@ public sealed class Worker(
     {
         IChannel? channel = null;
 
-        while (!stoppingToken.IsCancellationRequested && channel is null)
-        {
-            try
-            {
-                channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
-                await channel.QueueDeclareAsync(
-                    queue: QueueName,
-                    durable: true,
-                    exclusive: false,
-                    autoDelete: false,
-                    cancellationToken: stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning(ex, "Failed to connect to RabbitMQ. Retrying in 5 seconds");
-                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
-            }
-        }
-
-        if (channel is null)
-            return;
-
-        await using (channel)
+        try
         {
             while (!stoppingToken.IsCancellationRequested)
             {
                 var request = _bookingFaker.Generate();
                 var body = JsonSerializer.SerializeToUtf8Bytes(request);
+                var published = false;
 
-                await channel.BasicPublishAsync(
-                    exchange: string.Empty,
-                    routingKey: QueueName,
-                    body: body,
-                    cancellationToken: stoppingToken);
+                while (!stoppingToken.IsCancellationRequested && !published)
+                {
+                    try
+                    {
+                        if (channel is null || channel.IsClosed)
+                        {
+                            if (channel is not null)
+                                await channel.DisposeAsync();
 
-                logger.LogInformation(
-                    "Booking queued: ClientId = {ClientId}, RoomId = {RoomId}, DateArrival = {DateArrival:yyyy-MM-dd}, DayCount = {DayCount}",
-                    request.ClientId,
-                    request.RoomId,
-                    request.DateArrival,
-                    request.DayCount);
+                            channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
+                            await channel.QueueDeclareAsync(
+                                queue: QueueName,
+                                durable: true,
+                                exclusive: false,
+                                autoDelete: false,
+                                cancellationToken: stoppingToken);
+                        }
+
+                        await channel.BasicPublishAsync(
+                            exchange: string.Empty,
+                            routingKey: QueueName,
+                            mandatory: false,
+                            basicProperties: new BasicProperties { Persistent = true },
+                            body: body,
+                            cancellationToken: stoppingToken);
+
+                        published = true;
+
+                        logger.LogInformation(
+                            "Booking queued: ClientId = {ClientId}, RoomId = {RoomId}, DateArrival = {DateArrival:yyyy-MM-dd}, DayCount = {DayCount}",
+                            request.ClientId,
+                            request.RoomId,
+                            request.DateArrival,
+                            request.DayCount);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        logger.LogWarning(ex, "Publish failed. Reconnecting in 5 seconds");
+
+                        if (channel is not null)
+                        {
+                            await channel.DisposeAsync();
+                            channel = null;
+                        }
+
+                        await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+                    }
+                }
 
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
             }
+        }
+        finally
+        {
+            if (channel is not null)
+                await channel.DisposeAsync();
         }
     }
 }

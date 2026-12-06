@@ -54,10 +54,16 @@ public sealed class RabbitMqConsumer(
 
                 await channel.BasicAckAsync(eventArgs.DeliveryTag, multiple: false, cancellationToken: stoppingToken);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is JsonException or ArgumentException or KeyNotFoundException)
             {
                 logger.LogError(ex, "Error processing message from RabbitMQ");
                 await channel.BasicNackAsync(eventArgs.DeliveryTag, multiple: false, requeue: false, cancellationToken: stoppingToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Save failed. Requeuing in 5 seconds");
+                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+                await channel.BasicNackAsync(eventArgs.DeliveryTag, multiple: false, requeue: true, cancellationToken: stoppingToken);
             }
         };
 
