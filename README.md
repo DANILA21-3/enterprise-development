@@ -1,8 +1,8 @@
 # Разработка корпоративных приложений
 
-## Лабораторная работа №3
+## Лабораторная работа №4
 
-Вариант 60: Предметная область — гостиница
+Вариант 60: Предметная область - гостиница
 
 ## Используемые технологии
 
@@ -11,6 +11,8 @@
 - ASP.NET Core
 - Entity Framework Core
 - MySQL
+- RabbitMQ
+- Bogus
 - .NET Aspire
 - Docker
 - xUnit v3
@@ -20,76 +22,68 @@
 
 ## Ход работы
 
-Для выполнения работы к ранее созданным проектам в [л/р №1](https://github.com/DANILA21-3/enterprise-development/tree/lab1) и [л/р №2](https://github.com/DANILA21-3/enterprise-development/tree/lab2) были дополнительно созданы следующие проекты:
+Для выполнения работы к ранее созданным проектам в [л/р №1](https://github.com/DANILA21-3/enterprise-development/tree/lab1), [л/р №2](https://github.com/DANILA21-3/enterprise-development/tree/lab2) и [л/р №3](https://github.com/DANILA21-3/enterprise-development/tree/lab3) был дополнительно создан следующий проект:
 
-- **Hotel.Infrastructure.Database** — для работы с базой данных MySQL через Entity Framework Core (контекст БД, миграции и репозиторий)
-- **Hotel.AppHost** — оркестратор на базе Aspire для запуска контейнера с MySQL и сервера API
+- **Hotel.Generator** - прооект, созданный для генерации сообщений с бронированиями при помощи `Bogus` и отправки их в брокер сообщений.
 
 ## Что было сделано
 
-На основе второй лабораторной работы хранение данных было переведено из оперативной памяти в полноценную реляционную базу данных *MySQL*. При этом старая реализация `Hotel.Infrastructure.InMemory` была сохранена, чтобы ранее написанные тесты продолжали функционировать.
+На основе третьей лабораторной работы была реализована передача запросов между сервисом генерации данных и API благодаря брокеру сообщений *RabbitMQ*.
 
-### 1. Контекст базы данных и репозиторий (EF Core)
+### 1. Генерация данных
 
-В проекте `Hotel.Infrastructure.Database` реализованы следующие компоненты:
+В проекте `Hotel.Generator`(`Worker.cs`) настроена генерация новых бронирований благодаря `Bogus`. Каждые 5 секунд создается запрос со случайными данными, переводится в JSON и отправляется в очередь `hotel-bookings`.
 
-- `HotelDbContext` — контекст базы данных гостиницы для связи сущностей из `Hotel.Domain` с таблицами в MySQL.
-- `EfRepository<T>` — обобщенный репозиторий, реализующий интерфейс `IRepository<T>` для выполнения CRUD-операций и фильтрации в БД.
-- `DependencyInjection` — регистрация зависимостей слоя базы данных (`AddDatabaseInfrastructure`).
+### 2. Получение сообщений из очереди
 
-### 2. Миграции и начальное заполнение (Data Seeding)
-
-С помощью инструментов Entity Framework Core создана начальная миграция, которая формирует структуру таблиц для сущностей `Clients`, `RoomTypes`, `Rooms`, `Bookings` и автоматически заполняет их тестовыми данными из `HotelSeed.cs`:
-- 10 типов номеров
-- 15 номеров
-- 10 клиентов
-- 20 бронирований
-
-При запуске сервера `Hotel.API` автоматически таблицы и начальные данные разворачиваются в контейнере MySQL.
+На стороне `Hotel.API` за чтение очереди отвечает `RabbitMqConsumer`. Он обрабатывает `hotel-bookings`, переводит входящий JSON в `BookingRequest` и сохраняет запись в MySQL.
 
 ### 3. Оркестрация через .NET Aspire
 
-В проекте `Hotel.AppHost` настроено совместное развертывание базы данных и веб-сервера:
-- Поднимается контейнер с MySQL и создается база данных `hoteldb`.
-- Запускается проект `Hotel.API` для обработки запросов пользователей и отображения Scalar.
+В `Hotel.AppHost` добавлен запуск контейнера *RabbitMQ* с веб-интерфейсом для отслеживания очередей и самого сервиса `hotel-generator`, который стартует после полной готовности брокера.
+
 
 ## Структура проекта
 
 В конце работы получены проекты со следующей структурой:
+
 <p align="center">
   Скриншот №1:<br>
-  <img width="278" height="1120" alt="image" src="https://github.com/user-attachments/assets/33b415d6-7ca5-46b7-b72c-77f8d36d21f3" />
-  <br><br>
-  Скриншот №2:<br>
-  <img width="356" height="1114" alt="image" src="https://github.com/user-attachments/assets/cb1d0aa7-b42c-4967-a697-30b27b712151" />
-  <br><br>
-  Скриншот №3:<br>
-  <img width="214" height="148" alt="image" src="https://github.com/user-attachments/assets/09b54a68-b5cc-4231-b0be-ae572d8da502" />
+  <img width="509" height="775" alt="image" src="https://github.com/user-attachments/assets/0cd4e617-cdb1-4d9a-8767-776778541112" />
   <br><br>
 </p>
+
+Структуру остальных проектов можно посмотреть в [л/р №3](https://github.com/DANILA21-3/enterprise-development/tree/lab3)
 
 ## Инструкция к запуску
 
 Для запуска проекта необходимо:
 
-1. Установить **.NET SDK 10** и **Docker Desktop** (скачать можно с официального сайта).
-2. Запустить **Docker Desktop** и дождаться, пока он полностью прогрузится. В левом нижнем углу его можно запустить и убедиться, что он работает:
-
-<p align="center">
-<img width="418" height="34" alt="image" src="https://github.com/user-attachments/assets/5add306c-4a39-4ed8-b875-a230d724c7eb" />
-
-</p>
-
+1. Установить **.NET SDK 10** и **Docker Desktop**.
+2. Запустить **Docker Desktop** и дождаться, пока он полностью прогрузится.
 3. Открыть солюшен `Hotel.slnx` в `Visual Studio`, выбрать стартовым проектом **`Hotel.AppHost`** и нажать **F5**.
-4. После сборки в браузере откроется страница **.NET Aspire**. Нужно подождать несколько секунд, пока `mysql`, `hoteldb` и `hotel-api` перейдут в зеленый статус `Running`.
+4. После сборки в браузере откроется страница **.NET Aspire**. Нужно подождать несколько секунд, пока `mysql`, `hoteldb`, `messaging`, `hotel-api` и `hotel-generator` перейдут в зеленый статус `Running`:
 
 <p align="center">
-<img width="1274" height="323" alt="image" src="https://github.com/user-attachments/assets/6e21484b-bd4d-4a31-93ee-6985f16dcac9" />
+  <img width="949" height="396" alt="image" src="https://github.com/user-attachments/assets/08a1f5f0-9ea7-478a-8d00-d4598136b180" />
 </p>
 
-5. Нажать на кликабельную ссылку напротив `hotel-api`. Откроется интерфейс **Scalar**, где можно отправлять запросы к API и убедиться, что данные загружаются из базы данных.
+## Проверка работы
+
+Чтобы убедиться, что всё работает верно, можно выполнить следующие действия:
+
+1. Открыть **Console** у `hotel-generator` и `hotel-api`, чтобы проследить отправку бронирований в очередь и их сохранение в базу данных:
 
 <p align="center">
-<img width="1837" height="603" alt="image" src="https://github.com/user-attachments/assets/1fd3a8ec-b434-416e-839e-027af6cd33bd" />
+ <img width="892" height="282" alt="image" src="https://github.com/user-attachments/assets/20df1c15-f28b-4508-85df-9d671cb896c0" />
 </p>
 
+<p align="center">
+ <img width="1327" height="483" alt="image" src="https://github.com/user-attachments/assets/2f9f52a0-c4b1-4cc6-9ae6-fef39274e144" />
+</p>
+
+2. Перейти в интерфейс **Scalar** по ссылке напротив `hotel-api` и отправить запрос `GET /api/bookings`. В результате запроса на текущий момент отображен JSON-файл с 3278 строками, который получился таким объемным благодаря генератору данных:
+
+<p align="center">
+  <img width="1385" height="825" alt="image" src="https://github.com/user-attachments/assets/3df2fceb-9045-4294-b8d2-9005c738aeec" />
+</p>
